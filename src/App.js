@@ -1,6 +1,7 @@
 import React, { Component } from "react";
 import RichTextEditor from "./RichTextEditor";
 import MoodTracker from "./MoodTracker";
+import { kToF, getTomorrowForecast } from "./weatherUtils";
 
 /* Weather */
 export const apiKey = process.env.REACT_APP_WEATHER_API_KEY;
@@ -23,10 +24,6 @@ const iconMap = {
     "13n":"snow-storm",
     "50d":"foggy-night-1",
     "50n":"foggy-night-1"
-}
-
-function kToF(tempK) {
-    return Math.round((tempK-273.15)*1.8+32);
 }
 
 class App extends Component {
@@ -114,8 +111,8 @@ class App extends Component {
           return resp.json();
       })
       .then(data => {
-          // Find tomorrow's forecast (approx 24h later, index 8 usually for 3h steps)
-          const tomorrow = data.list[8] || data.list[0];
+          // Summarize all of tomorrow's 3-hour forecast slots in the city's timezone
+          const tomorrow = getTomorrowForecast(data);
           this.setState(prevState => ({
               weatherData: {
                   ...prevState.weatherData,
@@ -123,14 +120,14 @@ class App extends Component {
                       ...prevState.weatherData.today,
                       precipitation: Math.round(data.list[0].pop * 100)
                   },
-                  tomorrow: {
-                      description: tomorrow.weather[0].description,
-                      averageTemp: kToF(tomorrow.main.temp),
-                      highTemp: kToF(tomorrow.main.temp_max),
-                      lowTemp: kToF(tomorrow.main.temp_min),
-                      precipitation: Math.round(tomorrow.pop * 100),
-                      icon: "https://img.icons8.com/plasticine/400/000000/" + (iconMap[tomorrow.weather[0].icon] || "sun--v1") + ".png"
-                  }
+                  tomorrow: tomorrow ? {
+                      description: tomorrow.description,
+                      averageTemp: tomorrow.averageTemp,
+                      highTemp: tomorrow.highTemp,
+                      lowTemp: tomorrow.lowTemp,
+                      precipitation: tomorrow.precipitation,
+                      icon: "https://img.icons8.com/plasticine/400/000000/" + (iconMap[tomorrow.iconCode] || "sun--v1") + ".png"
+                  } : {}
               }
           }));
       })
@@ -259,7 +256,7 @@ class App extends Component {
                           <p>
                               <b>- TOMORROW -</b><br/>
                               <span>{tomorrow.description}</span><br/>
-                              Current: <span>{tomorrow.averageTemp}</span> &deg;F<br/>
+                              Average: <span>{tomorrow.averageTemp}</span> &deg;F<br/>
                               High: <span>{tomorrow.highTemp}</span> &deg;F<br/>
                               Low: <span>{tomorrow.lowTemp}</span> &deg;F<br/>
                               Precipitation: <span>{tomorrow.precipitation}</span>%
